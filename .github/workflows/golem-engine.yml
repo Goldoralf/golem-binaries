@@ -139,7 +139,7 @@ jobs:
             echo "[windows-x86_64] golem-engine $(git -C engine rev-parse HEAD) (tag ${{ inputs.ref }}), MSYS2 UCRT64 on the windows-2022 runner"
             echo "  $(gcc --version | head -1); PortAudio 19.7.0 (golem/tools/win-portaudio-asio.sh) with Steinberg ASIO SDK 2.3.4 (GPL v3 option)"
           } > out/BUILDINFO-windows.txt
-          (cd out && sha256sum ./*.tar.gz | sed 's| \*\?\./| |' > SHA256SUMS-windows)
+          (cd out && sha256sum ./*.tar.gz | sed 's| \*\./|  |; s| \./| |' > SHA256SUMS-windows)
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x86_64
