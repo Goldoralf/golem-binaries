@@ -93,7 +93,13 @@ jobs:
           cd engine && git checkout "${{ inputs.ref }}" && git describe --tags HEAD
       - name: Build (PortAudio with ASIO, then the engine)
         working-directory: engine
-        run: bash golem/tools/win-build.sh
+        run: |
+          # the runner has Visual Studio, and waf tries MSVC first on Windows: name MSYS2's gcc, as the experiment did
+          # (fixed in win-build.sh after 9.9-g10; a no-op once the script carries it)
+          grep -q -- '--check-c-compiler=gcc' golem/tools/win-build.sh || \
+            sed -i 's/python \.\/waf configure --program-name/python .\/waf configure --check-c-compiler=gcc --check-cxx-compiler=g++ --program-name/' golem/tools/win-build.sh
+          grep -n 'waf configure' golem/tools/win-build.sh
+          bash golem/tools/win-build.sh
       - name: The engine's LV2 plugins (NAM, zeroconvolv, sfizz, setBfree rebuilt with its patch) — after the build, which installs the toolchain setBfree needs
         working-directory: engine
         run: bash golem/tools/win-lv2-deps.sh
