@@ -85,7 +85,7 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          install: git base-devel mingw-w64-ucrt-x86_64-binutils
+          install: git base-devel mingw-w64-ucrt-x86_64-binutils mingw-w64-ucrt-x86_64-python
       - name: Sources (cloned in MSYS2 with LF line endings, the whole history for git describe)
         run: |
           git config --global core.autocrlf false
