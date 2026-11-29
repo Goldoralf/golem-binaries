@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the Golem Engine (golem's own audio engine, https://github.com/Goldoralf/golem-engine, built from Ardour,
 # GPL-2.0-or-later) from one of its tags and publishes its self-contained package: what golem's installer places in
-# ~/opt/golem-engine. Linux x86_64 for now; Windows and macOS get their job when the engine is ported.
+# ~/opt/golem-engine. Linux x86_64 and Windows x86_64 (since 9.9-g9: the Windows package was built by hand on a
+# Windows PC until g8 — golem-engine golem/tools/win-build.sh, the same recipe the windows job runs). macOS gets its
+# job when the engine is ported there.
 # The build runs in a container of the OLDEST distribution golem supports: the package needs at least the glibc it
 # was built with. To run it: Actions ▸ golem-engine ▸ Run workflow, with the engine's tag (e.g.
 # golem-engine-9.9-g1); the release has the same name.
@@ -13,6 +15,10 @@ on:
       ref:
         description: "golem-engine tag to build (e.g. golem-engine-9.9-g1)"
         required: true
+      changes:
+        description: "What changed since the previous release (one paragraph, Markdown) — goes into the notes"
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -56,14 +62,69 @@ jobs:
           {
             echo "[linux-x86_64] golem-engine $(git -C engine rev-parse HEAD) (tag ${{ inputs.ref }}), container ubuntu:22.04"
             echo "  $(gcc --version | head -1), glibc $(ldd --version | head -1 | awk '{print $NF}')"
-          } > out/BUILDINFO.txt
-          (cd out && sha256sum ./*.tar.gz | sed 's| \./| |' > SHA256SUMS)
+          } > out/BUILDINFO-linux.txt
+          (cd out && sha256sum ./*.tar.gz | sed 's| \./| |' > SHA256SUMS-linux)
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x86_64
           path: out/
+  windows:
+    # golem-engine's own Windows recipe, as run by hand on a Windows PC for every release up to 9.9-g8:
+    # win-lv2-deps.sh (the engine's LV2 plugins), win-build.sh (MSYS2 UCRT64, PortAudio WITH ASIO from Steinberg's SDK
+    # under its GPL v3 option — both downloads pinned to their sha256), bundle.py (the package and its MSYS2 DLLs).
+    runs-on: windows-2022
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git base-devel mingw-w64-ucrt-x86_64-binutils
+      - name: Sources (cloned in MSYS2 with LF line endings, the whole history for git describe)
+        run: |
+          git config --global core.autocrlf false
+          git clone https://github.com/Goldoralf/golem-engine.git engine
+          cd engine && git checkout "${{ inputs.ref }}" && git describe --tags HEAD
+      - name: The engine's LV2 plugins (NAM, zeroconvolv, sfizz, setBfree rebuilt with its patch, AVL Drumkits)
+        working-directory: engine
+        run: bash golem/tools/win-lv2-deps.sh
+      - name: Build (PortAudio with ASIO, then the engine)
+        working-directory: engine
+        run: bash golem/tools/win-build.sh
+      - name: Package
+        working-directory: engine
+        run: |
+          ref="${{ inputs.ref }}"
+          GOLEM_ENGINE_MSYS="$(cygpath -w /ucrt64)" python golem/tools/bundle.py --version "${ref#golem-engine-}"
+      - name: Start it once (dummy backend, golem's own launcher) — a package that does not start is not published
+        run: |
+          mkdir -p /tmp/pkg /tmp/root/presets
+          tar xzf engine/build/bundle/golem-engine-*-windows-x86_64.tar.gz -C /tmp/pkg
+          root="$(cygpath -m /tmp/root)"
+          (timeout 120 python /tmp/pkg/*/golem/engine/run.py "$root" "$root/sets/golem-engine" "None (Dummy)" > /tmp/engine.log 2>&1 &)
+          for i in $(seq 1 100); do grep -q "démarré" /tmp/root/presets/.watch.log 2>/dev/null && break; sleep 1; done
+          cat /tmp/root/presets/.watch.log || true
+          grep -q "démarré" /tmp/root/presets/.watch.log || { tail -40 /tmp/engine.log; exit 1; }
+          if grep -q "ÉCHEC" /tmp/root/presets/.watch.log; then exit 1; fi
+          taskkill //F //IM ardour9-lua.exe > /dev/null 2>&1 || true
+      - name: Archive
+        run: |
+          mkdir out
+          cp engine/build/bundle/golem-engine-*-windows-x86_64.tar.gz out/golem-engine-windows-x86_64.tar.gz
+          {
+            echo "[windows-x86_64] golem-engine $(git -C engine rev-parse HEAD) (tag ${{ inputs.ref }}), MSYS2 UCRT64 on the windows-2022 runner"
+            echo "  $(gcc --version | head -1); PortAudio 19.7.0 (golem/tools/win-portaudio-asio.sh) with Steinberg ASIO SDK 2.3.4 (GPL v3 option)"
+          } > out/BUILDINFO-windows.txt
+          (cd out && sha256sum ./*.tar.gz | sed 's| \./| |' > SHA256SUMS-windows)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: out/
   release:
-    needs: linux
+    needs: [linux, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -72,15 +133,23 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANGES: ${{ inputs.changes }}
         run: |
-          mkdir out && find dl -type f -exec cp {} out/ \;
+          mkdir out && find dl -type f -name '*.tar.gz' -exec cp {} out/ \;
+          cat $(find dl -name 'BUILDINFO-*.txt' | sort) > out/BUILDINFO.txt
+          cat $(find dl -name 'SHA256SUMS-*' | sort) > out/SHA256SUMS
+          (cd out && sha256sum -c SHA256SUMS)
           {
-            echo "The Golem Engine — golem's own audio engine — built from [golem-engine](https://github.com/Goldoralf/golem-engine/tree/${{ inputs.ref }}) tag \`${{ inputs.ref }}\`"
+            echo "The Golem Engine — golem's own audio engine — for **Linux and Windows**, built from [golem-engine](https://github.com/Goldoralf/golem-engine/tree/${{ inputs.ref }}) tag \`${{ inputs.ref }}\`"
             echo "(built from Ardour, GPL-2.0-or-later; the source is that tag) by [.github/workflows/golem-engine.yml](.github/workflows/golem-engine.yml),"
             echo "run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
-            echo "A self-contained package (the engine, its libraries, golem's watcher): golem's installer places it in \`~/opt/golem-engine\`."
-            echo "It needs the glibc of Ubuntu 22.04 or newer. Bundled system libraries keep their own licences."
+            echo
+            echo "- Linux: built in a container of Ubuntu 22.04; it needs the glibc of Ubuntu 22.04 or newer."
+            echo "- Windows: built natively with MSYS2 UCRT64 (\`golem/tools/win-build.sh\`) and packaged by \`golem/tools/bundle.py\`: the engine, the MSYS2 libraries it needs (\`deps/\`), its LV2 plugins (\`lib/lv2\`: NAM, zeroconvolv, sfizz, setBfree, AVL Drumkits — origins in \`golem/tools/windows/README.md\`). Audio: PortAudio with **ASIO** (Steinberg's ASIO SDK 2.3.4 under its GPL v3 option), WASAPI, WDM-KS, DirectSound, MME."
+            if [ -n "$CHANGES" ]; then echo; echo "$CHANGES"; fi
+            echo
+            echo "golem's installer places the package in \`~/opt/golem-engine\`. Bundled libraries and plugins keep their own licences."
             echo; echo '```'; cat out/BUILDINFO.txt; echo; cat out/SHA256SUMS; echo '```'
           } > notes.md
           gh release create "${{ inputs.ref }}" out/* --repo "${{ github.repository }}" \
-            --title "Golem Engine ${{ inputs.ref }} (Linux)" --notes-file notes.md --latest=false --target "${{ github.sha }}"
+            --title "Golem Engine ${{ inputs.ref }} (Linux, Windows)" --notes-file notes.md --latest=false --target "${{ github.sha }}"
