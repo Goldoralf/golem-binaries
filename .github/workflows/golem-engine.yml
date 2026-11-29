@@ -78,6 +78,9 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
+      - name: Defender real-time scanning off (it locks every freshly downloaded installer — innoextract could not open sfizz's, 2026-11-29 — and slows the build)
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
