@@ -94,6 +94,18 @@ jobs:
       - name: The engine's LV2 plugins (NAM, zeroconvolv, sfizz, setBfree rebuilt with its patch, AVL Drumkits)
         working-directory: engine
         run: bash golem/tools/win-lv2-deps.sh
+      - name: Diagnose the LV2 step (only when it failed)
+        if: failure()
+        working-directory: engine/.deps/src/lv2
+        run: |
+          set +e
+          ls -la
+          which -a innoextract; innoextract --version | head -3
+          pacman -Q mingw-w64-ucrt-x86_64-innoextract
+          head -c 4 sfizz.exe | od -c | head -2
+          echo "--- relative"; innoextract -l sfizz.exe 2>&1 | head -5
+          echo "--- windows path"; innoextract -l "$(cygpath -w "$PWD/sfizz.exe")" 2>&1 | head -5
+          echo "--- copied, other name"; cp sfizz.exe /tmp/s.bin && innoextract -l "$(cygpath -w /tmp/s.bin)" 2>&1 | head -5
       - name: Build (PortAudio with ASIO, then the engine)
         working-directory: engine
         run: bash golem/tools/win-build.sh
