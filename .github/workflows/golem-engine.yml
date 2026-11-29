@@ -91,7 +91,10 @@ jobs:
           git config --global core.autocrlf false
           git clone https://github.com/Goldoralf/golem-engine.git engine
           cd engine && git checkout "${{ inputs.ref }}" && git describe --tags HEAD
-      - name: The engine's LV2 plugins (NAM, zeroconvolv, sfizz, setBfree rebuilt with its patch)
+      - name: Build (PortAudio with ASIO, then the engine)
+        working-directory: engine
+        run: bash golem/tools/win-build.sh
+      - name: The engine's LV2 plugins (NAM, zeroconvolv, sfizz, setBfree rebuilt with its patch) — after the build, which installs the toolchain setBfree needs
         working-directory: engine
         run: bash golem/tools/win-lv2-deps.sh
       - name: Diagnose the LV2 step (only when it failed)
@@ -106,9 +109,6 @@ jobs:
           echo "--- relative"; innoextract -l sfizz.exe 2>&1 | head -5
           echo "--- windows path"; innoextract -l "$(cygpath -w "$PWD/sfizz.exe")" 2>&1 | head -5
           echo "--- copied, other name"; cp sfizz.exe /tmp/s.bin && innoextract -l "$(cygpath -w /tmp/s.bin)" 2>&1 | head -5
-      - name: Build (PortAudio with ASIO, then the engine)
-        working-directory: engine
-        run: bash golem/tools/win-build.sh
       - name: Package
         working-directory: engine
         run: |
