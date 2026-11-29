@@ -91,7 +91,7 @@ jobs:
           git config --global core.autocrlf false
           git clone https://github.com/Goldoralf/golem-engine.git engine
           cd engine && git checkout "${{ inputs.ref }}" && git describe --tags HEAD
-      - name: The engine's LV2 plugins (NAM, zeroconvolv, sfizz, setBfree rebuilt with its patch, AVL Drumkits)
+      - name: The engine's LV2 plugins (NAM, zeroconvolv, sfizz, setBfree rebuilt with its patch)
         working-directory: engine
         run: bash golem/tools/win-lv2-deps.sh
       - name: Diagnose the LV2 step (only when it failed)
@@ -160,7 +160,7 @@ jobs:
             echo "run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
             echo
             echo "- Linux: built in a container of Ubuntu 22.04; it needs the glibc of Ubuntu 22.04 or newer."
-            echo "- Windows: built natively with MSYS2 UCRT64 (\`golem/tools/win-build.sh\`) and packaged by \`golem/tools/bundle.py\`: the engine, the MSYS2 libraries it needs (\`deps/\`), its LV2 plugins (\`lib/lv2\`: NAM, zeroconvolv, sfizz, setBfree, AVL Drumkits — origins in \`golem/tools/windows/README.md\`). Audio: PortAudio with **ASIO** (Steinberg's ASIO SDK 2.3.4 under its GPL v3 option), WASAPI, WDM-KS, DirectSound, MME."
+            echo "- Windows: built natively with MSYS2 UCRT64 (\`golem/tools/win-build.sh\`) and packaged by \`golem/tools/bundle.py\`: the engine, the MSYS2 libraries it needs (\`deps/\`), its LV2 plugins (\`lib/lv2\`: NAM, zeroconvolv, sfizz, setBfree — origins in \`golem/tools/windows/README.md\`). Audio: PortAudio with **ASIO** (Steinberg's ASIO SDK 2.3.4 under its GPL v3 option), WASAPI, WDM-KS, DirectSound, MME."
             if [ -n "$CHANGES" ]; then echo; echo "$CHANGES"; fi
             echo
             echo "golem's installer places the package in \`~/opt/golem-engine\`. Bundled libraries and plugins keep their own licences."
