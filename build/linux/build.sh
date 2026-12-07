@@ -17,7 +17,7 @@ WORK="${WORK:-$ROOT/.work}"; mkdir -p "$WORK"
 JOBS=$(nproc)
 
 ZC_REPO=https://github.com/x42/zconvo.lv2.git;                    ZC_COMMIT=05405cb508ec19ab725081e12dbf9979c6e95ae5   # v0.7.2 + upstream fix of issue #12
-NAM_REPO=https://github.com/mikeoliphant/neural-amp-modeler-lv2.git; NAM_COMMIT=35c28a52ec0a89af16208e953544dc96e13dde20  # v0.2.2
+NAM_REPO=https://github.com/mikeoliphant/neural-amp-modeler-lv2.git; NAM_COMMIT=3d0e1c26a4cfb7085b185811dd564f7ec7ec4991  # v0.2.3
 VSTS_REPO=https://github.com/unplugred/vsts.git;                  VSTS_COMMIT=5062b597b01d11507ed60ac9a7e0e7ad6dcfd63f  # Prisma
 NIH_REPO=https://github.com/robbert-vdh/nih-plug.git;             NIH_COMMIT=de421011f41a6d10fc8c7a6084e4f4dee0143683   # Spectral Compressor
 PXS_REPO=https://github.com/essej/paulxstretch.git;               PXS_COMMIT=b6175e9                                    # v1.6.0
